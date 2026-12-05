@@ -78,17 +78,3 @@ AU-бандл самодостаточен (содержит встроенну�
 **Ableton Live 12**  
 `Preferences → Plug-Ins → VST3 → Rescan`  
 Плагин доступен в `Audio Effects` (поиск: «Zero Latency Limiter»).
-
-## Сборка из исходников
-
-```bash
-export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
-cmake -B build-cmake -G "Unix Makefiles" \
-      -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_OSX_SYSROOT="$SDKROOT" \
-      -DZLIM_MIN_MACOS=10.15 \
-      -DSMTG_ENABLE_AUV2_BUILDS=ON .
-cmake --build build-cmake --target ZeroLatencyLimiter ZeroLatencyLimiter_AU -j8
-```
-
-Требования: Steinberg VST3 SDK (локальный), CMake, Command Line Tools macOS. Для универсальной сборки и упаковки в DMG используйте `./installer/build-installer.sh`.
