@@ -1,0 +1,19 @@
+#!/bin/bash
+# Clear quarantine attributes for the plug-ins (system-wide install) and
+# refresh the per-user AudioComponent cache so Logic sees the new vendor name.
+UNPLUGGED=0
+for BASE in "/Library/Audio/Plug-Ins" "$HOME/Library/Audio/Plug-Ins"; do
+    for ITEM in "$BASE/VST3/ZeroLatencyLimiter.vst3" \
+                "$BASE/Components/ZeroLatencyLimiter.component"; do
+        if [ -e "$ITEM" ]; then
+            xattr -cr "$ITEM" 2>/dev/null || true
+            UNPLUGGED=1
+        fi
+    done
+done
+
+CONSOLE_USER="$(stat -f %Su /dev/console 2>/dev/null)"
+if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ]; then
+    killall -u "$CONSOLE_USER" AudioComponentRegistrar 2>/dev/null || true
+fi
+exit 0
