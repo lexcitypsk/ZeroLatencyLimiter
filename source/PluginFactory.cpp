@@ -19,7 +19,7 @@ static Steinberg::FUnknown* createControllerInstance(void*) {
 
 BEGIN_FACTORY_DEF("CDXXXVI", 
                   "https://github.com/lexcitypsk/ZeroLatencyLimiter", 
-                  "285435119+lexcitypsk@users.noreply.github.com")
+                  "CDXXXVI@users.noreply.github.com")
 
     DEF_CLASS2(INLINE_UID_FROM_FUID(Steinberg::Vst::ZeroLatencyLimiter::kZeroLatencyLimiterProcessorFUID),
                PClassInfo::kManyInstances,
