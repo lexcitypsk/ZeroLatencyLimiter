@@ -36,18 +36,33 @@ set(SMTG_ENABLE_VSTGUI_SUPPORT OFF)
 # Include VST3 SDK as subdirectory to create base/pluginterfaces/sdk targets
 add_subdirectory(${VST3SDK_ROOT} ${CMAKE_BINARY_DIR}/vst3sdk-build EXCLUDE_FROM_ALL)
 
-# Plugin source
+# Plugin source (native editor view is macOS-only: NSView via Objective-C++)
 set(PLUGIN_SOURCES
     source/ZeroLatencyLimiterProcessor.cpp
     source/ZeroLatencyLimiterProcessor.h
     source/ZeroLatencyLimiterController.cpp
     source/ZeroLatencyLimiterController.h
-    source/ZeroLatencyLimiterView.mm
     source/ZeroLatencyLimiterView.h
     source/ZeroLatencyLimiterIDs.h
     source/PluginFactory.cpp
-    ${VST3SDK_ROOT}/public.sdk/source/main/macmain.cpp
 )
+
+# Platform main entry point: macOS bundle / Windows DLL / Linux shared object.
+if(APPLE)
+    list(APPEND PLUGIN_SOURCES ${VST3SDK_ROOT}/public.sdk/source/main/macmain.cpp)
+elseif(WIN32)
+    list(APPEND PLUGIN_SOURCES ${VST3SDK_ROOT}/public.sdk/source/main/dllmain.cpp)
+elseif(UNIX)
+    list(APPEND PLUGIN_SOURCES ${VST3SDK_ROOT}/public.sdk/source/main/linuxmain.cpp)
+endif()
+
+if(APPLE)
+    list(APPEND PLUGIN_SOURCES source/ZeroLatencyLimiterView.mm)
+endif()
+
+if(WIN32)
+    list(APPEND PLUGIN_SOURCES source/ZeroLatencyLimiterViewWin.cpp)
+endif()
 
 # Create VST3 plugin target
 add_library(ZeroLatencyLimiter MODULE ${PLUGIN_SOURCES})
@@ -80,8 +95,30 @@ if(APPLE)
     )
 endif()
 
+# Windows settings: VST3 package on Windows is a plain DLL named "<Plugin>.vst3".
+if(WIN32)
+    set_target_properties(ZeroLatencyLimiter PROPERTIES
+        SUFFIX ".vst3"
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/VST3"
+    )
+    if(MINGW)
+        set_target_properties(ZeroLatencyLimiter PROPERTIES
+            PREFIX ""
+        )
+        # Statically link libgcc/libstdc++ so the plugin does not depend on
+        # MinGW runtime DLLs shipped outside of the VST3 folder.
+        target_link_options(ZeroLatencyLimiter PRIVATE
+            "-static"
+        )
+    endif()
+endif()
+
 # Install to user plugins folder
-install(TARGETS ZeroLatencyLimiter DESTINATION "$ENV{HOME}/Library/Audio/Plug-Ins/VST3")
+if(APPLE)
+    install(TARGETS ZeroLatencyLimiter DESTINATION "$ENV{HOME}/Library/Audio/Plug-Ins/VST3")
+elseif(WIN32)
+    install(TARGETS ZeroLatencyLimiter DESTINATION "$ENV{ProgramFiles}/VST3")
+endif()
 
 # Standalone DSP regression test (does not need a DAW)
 add_executable(zlim_dsp_test

@@ -4,6 +4,11 @@
 
 Developer (vendor / manufacturer in the DAW): **CDXXXVI**.
 
+## Скачать / Download
+
+* **macOS:** [`ZeroLatencyLimiter-1.0.0.dmg`](https://github.com/lexcitypsk/ZeroLatencyLimiter/releases) — VST3 + Audio Unit (`ZeroLatencyLimiter-1.0.0.dmg`).
+* **Windows:** [`ZeroLatencyLimiter-1.0.0-windows-x64.zip`](https://github.com/lexcitypsk/ZeroLatencyLimiter/releases) — VST3 x64 (`ZeroLatencyLimiter-1.0.0-windows-x64.zip`).
+
 ## Описание на русском
 
 **Zero Latency Limiter** — минимальный лимитер пика с **настоящей нулевой
@@ -124,6 +129,7 @@ Open → Open Anyway, or run the Gatekeeper fix script first.
 ## Requirements
 
 * macOS 10.15+ (Intel) / 11.0+ (Apple Silicon); universal binary;
+* Windows 10/11 x64 (VST3 hosts: Ableton Live, FL Studio, Reaper, etc.);
 * VST3 or Audio Unit (Logic Pro, Ableton Live, GarageBand, etc.).
 
 ## Building from source
@@ -139,6 +145,48 @@ export VST3SDK_ROOT=/path/to/vst3sdk     # Steinberg VST3 SDK source
 The script builds the VST3 and AU targets, installs the plug-ins into the user
 folders, runs the AU/VST3 validators and creates the DMG
 (`installer/dist/ZeroLatencyLimiter-1.0.0.dmg`).
+
+### Windows (x64)
+
+The Windows build is a cross-compile from macOS via MinGW-w64:
+
+```bash
+brew install mingw-w64
+cmake -B build-win -G "Unix Makefiles" \
+    -DCMAKE_SYSTEM_NAME=Windows \
+    -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
+    -DCMAKE_AR=x86_64-w64-mingw32-ar \
+    -DCMAKE_RANLIB=x86_64-w64-mingw32-ranlib \
+    -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres \
+    -DCMAKE_FIND_ROOT_PATH=/opt/homebrew/x86_64-w64-mingw32 \
+    -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER \
+    -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
+    -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DVST3SDK_ROOT=/Users/436d/Develop/vst3sdk-master \
+    .
+cmake --build build-win --target ZeroLatencyLimiter
+```
+
+The artifact is `build-win/VST3/ZeroLatencyLimiter.vst3` — a PE32+ x86-64 DLL
+(self-contained: static libgcc/libstdc++, only system DLLs remain).
+
+Notes:
+
+* On Windows the VST3 package is a plain DLL named `<Plugin>.vst3`.
+* The DSP core and the controller parameter logic are platform-neutral C++
+  (VST3 SDK), so no DSP changes were needed for the Windows port.
+* The native editor view is not ported to Windows yet (`createView` returns
+  `nullptr` there).
+
+Install: copy `ZeroLatencyLimiter.vst3` into
+`%LOCALAPPDATA%\Audio\Plug-Ins\VST3\` (user) or
+`C:\Program Files\Common Files\VST3\` (all users), then rescan VST3 in the DAW.
+
+Installer package: `installer/dist/ZeroLatencyLimiter-1.0.0-windows-x64.zip`
+(contains `ZeroLatencyLimiter.vst3`), or run
+`installer/install-windows.ps1` (PowerShell) which copies the DLL from
+`build-win\VST3\ZeroLatencyLimiter.vst3` into the user VST3 folder.
 
 ## Verification
 
