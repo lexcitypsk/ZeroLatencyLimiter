@@ -61,6 +61,7 @@
 Готовый установщик (DMG) собирается скриптом:
 
 ```bash
+git clone https://github.com/lexcitypsk/ZeroLatencyLimiter.git
 cd ZeroLatencyLimiter
 ./installer/build-installer.sh
 ```
