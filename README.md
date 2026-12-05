@@ -1,183 +1,94 @@
-# Zero Latency Limiter
+# Zero Latency Limiter (VST3 + AU)
 
-**A minimal true zero-latency peak limiter for macOS (VST3 + Audio Unit v2).**
+Минималистичный лимитер для macOS с **настоящей нулевой задержкой**.
+Подходит для записи, трекинга и живой работы в сессии — там, где лимитер с look-ahead добавляет задержку и мешает играть.
 
-Developer (vendor / manufacturer in the DAW): **CDXXXVI**.
+Форматы: **VST3** и **AU** (Audio Unit).  
+Разработчик (vendor в DAW): **CDXXXVI**.
 
-## Описание на русском
+## Характеристики
 
-**Zero Latency Limiter** — минимальный лимитер пика с **настоящей нулевой
-задержкой** для macOS (VST3 + Audio Unit).
+- **Задержка 0 сэмплов** — плагин не использует look-ahead буфер и сообщает хосту нулевую задержку.
+- **Без хвоста (no tail)** — обработка заканчивается вместе с сигналом.
+- **Стерео-линк** — лимитирование считается по общему пику стереопары, чтобы не смещать стереообраз.
+- **Мгновенная атака, плавное восстановление** — пики ограничиваются сразу, без щелчков и заметной «накачки».
+- **Потолок на 0 dBFS** — выходной сигнал ограничивается безопасным потолком.
+- **Make-Up Gain** — компенсация громкости после лимитирования (0…24 dB).
+- **GR-метр** — отображение текущего gain reduction в реальном времени.
+- **Bypass** — сравнение обработанного и исходного сигнала.
+- **Нативный интерфейс macOS** (`NSView`), без сторонних UI-фреймворков.
+- **Универсальная сборка**: `arm64` (Apple Silicon) + `x86_64` (Intel).
 
-**Зачем «zero latency».** В Logic Pro есть два разных лимитера:
+## Когда использовать
 
-| | Logic Pro Limiter | Limiter внутри Compressor | **Zero Latency Limiter** |
+В Logic Pro есть два разных лимитера: обычный Limiter (с look-ahead и задержкой) и лимитер внутри Compressor (без look-ahead). Zero Latency Limiter ближе ко второму сценарию, но в виде отдельного простого плагина.
+
+| | Logic Limiter | Limiter в Compressor | **Zero Latency Limiter** |
 |---|---|---|---|
-| Look-ahead | есть (задержка) | нет | **нет** |
-| Latency в хосте | > 0 сэмплов | 0 | **0 сэмплов** |
-| Tail | есть | нет | **нет** |
-| Где применяется | мастеринг | живые треки / запись | **живые треки / запись** |
+| Look-ahead | есть | нет | **нет** |
+| Задержка в хосте | > 0 сэмплов | 0 | **0 сэмплов** |
+| Хвост (tail) | есть | нет | **нет** |
+| Типичное применение | мастеринг | живые треки, запись | живые треки, запись, мониторинг |
 
-Этот плагин повторяет подход лимитера из Compressor: gain-вычисление идёт от
-**текущего** сэмпла, поэтому сигнал ограничивается в тот же сэмпл — без буфера
-предпросмотра, без фазовых сдвигов и без tail.
+## Параметры
 
-**Подтверждено проверками** (DSP-тесты + валидаторы хостов):
-- latency = **0** samples, tail = **отсутствует**;
-- мгновенная атака, импульс ограничивается уже на **первом сэмпле**;
-- выход **не превышает** порог и достигает его; сигнал ниже порога проходит
-  прозрачно (ошибка < 1e-5);
-- gain reduction ≈ **12 dB**, финальный safety clip на **0 dBFS**.
+| Параметр | Тип | Диапазон | По умолчанию | Назначение |
+|---|---|---|---|---|
+| Bypass | кнопка | On/Off | Off | Пропускает исходный сигнал без обработки |
+| Threshold | слайдер | −60…0 dBFS | −6 dB | Уровень, выше которого сигнал ограничивается |
+| Make-Up Gain | слайдер | 0…24 dB | 0 dB | Подъём уровня после лимитирования |
+| GR meter | индикатор | −60…0 dB | — | Показывает текущее ослабление сигнала |
 
-## Why "zero latency"?
+## Управление
 
-Logic Pro ships two very different limiters:
+- **Ввод значения с клавиатуры.** Клик по числу справа от `THRESHOLD` или `MAKE-UP GAIN` открывает поле ввода: введите значение (`-12.5`, `-12,5`, `-12.5 dB`) и нажмите `Return` или кликните вне поля. `Esc` отменяет ввод. Значение за пределами диапазона автоматически прижимается к допустимой границе.
+- **Точная подстройка стрелками.** Кликните по слайдеру, затем используйте `↑`/`→` для увеличения и `↓`/`←` для уменьшения значения с шагом **0.1 dB**. Изменение сразу отражается в интерфейсе и передаётся в хост.
 
-| | Logic Pro Limiter | Logic Compressor Limiter | **Zero Latency Limiter** |
-|---|---|---|---|
-| Look-ahead | yes (has latency) | no | **no** |
-| Latency reported to the host | > 0 samples | 0 | **0 samples** |
-| Tail / look-ahead buffer | yes | no | **no** |
-| Where it applies | mastering | live tracks, recording | **live tracks, recording** |
+## Совместимость
 
-Logic's Compressor applies gain reduction *without* look-ahead, which keeps
-`getLatencySamples() == 0` and no delay-compensation buffer. This plugin
-reuses that approach: on every sample (stereo-linked) the gain is computed from
-the **current** sample, so the signal is limited in the same sample, with no
-buffer, no phase shift, no tail.
+- **macOS:** 10.15+ (Intel), 11.0+ (Apple Silicon)
+- **Форматы:** AU (`aufx / zlim / ZLIM`), VST3
+- **Архитектуры:** universal binary (`x86_64` + `arm64`)
+- **DAW:** Logic Pro, Ableton Live 12 и другие хосты с поддержкой AU/VST3
 
-## How it works
+## Установка
 
-```
-peak   = max(|L|, |R|)
-target = peak > threshold ? threshold / peak : 1
-gain   = min(target, gain + (target - gain) * releaseCoeff)   # instant attack
-out    = clamp(sample * gain * makeUp, -1, +1)
-```
-
-* Instantaneous attack (gain reduction in the same sample);
-* smooth release (~60 ms);
-* smoothed make-up gain (~20 ms, avoids zipper noise);
-* final safety clip at 0 dBFS;
-* `getLatencySamples() == 0`, `getTailSamples() == kNoTail`.
-
-### Parameters
-
-| Parameter | Type | Range | Default |
-|---|---|---|---|
-| Bypass | button (`kIsBypass`) | On/Off | Off |
-| Threshold | slider | −60…0 dBFS | −6 dB |
-| Make-Up Gain | slider | 0…24 dB | 0 dB |
-| GR meter | analyser | −60…0 dB | — |
-
-Host automation is continuous: dragging or typing a value updates the host
-parameter instantly, together with the visual value.
-
-## Plugin behaviour (as measured by PluginDoctor and DSP validation)
-
-All results below were obtained with the standalone DSP regression harness
-(`build-cmake/zlim_dsp_test`) and the host validators (Apple `auval`, Steinberg
-VST3 validator).
-
-| Check | Result |
-|---|---|
-| Latency reported to host | **0 samples** (`getLatencySamples() == 0`) |
-| Tail | **none** (`kNoTail`) |
-| Impulse limiting | starts on the **first sample** (0-sample look-ahead confirmed), no delayed echo in the tail |
-| Output ceiling | peak never exceeds threshold; with a +6 dBFS sine at −6 dB threshold the output reached the ceiling and held it |
-| Gain reduction | instant attack, displayed reduction ≈ **12 dB** at the measured peak |
-| Transparency | signals below threshold pass through with **max error < 1e-5** (i.e. the limiter is bit-transparent when it does nothing) |
-
-### What PluginDoctor will report on this plugin
-
-* **Oscilloscope / transient behaviour** — a single-sample peak limiter: the
-  gain is decided from the very sample, no attack ramp, no look-ahead buffer.
-  Transients are limited *as they arrive* (no smearing / no pre-ringing).
-* **Dynamics / transfer curve** — a peak limiter: unity transfer below the
-  threshold, hard ceiling at the threshold above it, gain reduction applied only
-  for the exceeding part.
-* **Frequency response** — no filtering: the plugin is gain-only, so the measured
-  response is flat in the audible band (deviation only from the threshold gain
-  itself, not from the DSP path).
-* **Harmonic distortion** — no crossover/split stages: below the threshold the
-  output equals the input (measured error < 1e-5); above the threshold the
-  limiter applies pure gain plus a final safety clip at 0 dBFS, so no intermodulation
-  or aliasing products are introduced.
-
-These are design guarantees verified by the DSP tests and confirmed by the
-host validators; the numbers above are reproducible with:
-`./build-cmake/zlim_dsp_test`.
-
-## Installation
-
-Download **`ZeroLatencyLimiter-1.0.0.dmg`** from
-[Releases](../../releases), open it and install:
-
-* `1. Install ZeroLatencyLimiter.pkg` — normal installer (installs to
-  `/Library/Audio/Plug-Ins`, needs an administrator password);
-* `2. Fix Gatekeeper (xattr).command` — for unsigned/ad-hoc builds: strips the
-  `com.apple.quarantine` attribute and opens the package.
-
-If macOS says *"developer cannot be verified"* for the `.pkg`, right-click →
-Open → Open Anyway, or run the Gatekeeper fix script first.
-
-## Requirements
-
-* macOS 10.15+ (Intel) / 11.0+ (Apple Silicon); universal binary;
-* VST3 or Audio Unit (Logic Pro, Ableton Live, GarageBand, etc.).
-
-## Building from source
+Готовый установщик (DMG) собирается скриптом:
 
 ```bash
-git clone <repo>
 cd ZeroLatencyLimiter
-
-export VST3SDK_ROOT=/path/to/vst3sdk     # Steinberg VST3 SDK source
 ./installer/build-installer.sh
 ```
 
-The script builds the VST3 and AU targets, installs the plug-ins into the user
-folders, runs the AU/VST3 validators and creates the DMG
-(`installer/dist/ZeroLatencyLimiter-1.0.0.dmg`).
+Скрипт собирает плагины, устанавливает их в пользовательские папки и создаёт `installer/dist/ZeroLatencyLimiter-1.0.0.dmg`.
 
-## Verification
+Ручная установка артефактов:
+
+- `~/Library/Audio/Plug-Ins/VST3/ZeroLatencyLimiter.vst3`
+- `~/Library/Audio/Plug-Ins/Components/ZeroLatencyLimiter.component`
+
+AU-бандл самодостаточен (содержит встроенную копию VST3).
+
+## Подключение в DAW
+
+**Logic Pro**  
+`Settings → Plug-In Manager → Reset & Rescan Selection`  
+Путь в меню: `Audio Units → CDXXXVI / ZeroLatencyLimiter → Zero Latency Limiter`.
+
+**Ableton Live 12**  
+`Preferences → Plug-Ins → VST3 → Rescan`  
+Плагин доступен в `Audio Effects` (поиск: «Zero Latency Limiter»).
+
+## Сборка из исходников
 
 ```bash
-# AU
-auval -v aufx zlim ZLIM
-
-# VST3 (SDK validator)
-$VST3SDK_ROOT/build-validator/bin/Release/validator \
-    ~/Library/Audio/Plug-Ins/VST3/ZeroLatencyLimiter.vst3
-
-# DSP tests (no DAW needed)
-./build-cmake/zlim_dsp_test
+export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
+cmake -B build-cmake -G "Unix Makefiles" \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_OSX_SYSROOT="$SDKROOT" \
+      -DZLIM_MIN_MACOS=10.15 \
+      -DSMTG_ENABLE_AUV2_BUILDS=ON .
+cmake --build build-cmake --target ZeroLatencyLimiter ZeroLatencyLimiter_AU -j8
 ```
 
-## DAW notes
-
-**Ableton Live 12** — `Preferences → Plug-Ins → VST3 → Rescan`;
-appears as `Audio Effects / Fx / Limiter`.
-
-**Logic Pro** — `Settings → Plug-In Manager → Reset & Rescan Selection`;
-`Audio Units → Effect → Zero Latency Limiter`.
-
-**GarageBand** — add via `Audio Units → Effect` after rescan.
-
-## Limitations
-
-* GR meter is a shared `std::atomic<float>` — with multiple simultaneous
-  instances it shows the last processed instance; for a single instance (the
-  typical case) it is exact.
-* Bypass passes the dry signal without make-up gain.
-* Threshold is the output ceiling; the make-up gain is applied after limiting and
-  may push the signal into the final safety clip at 0 dBFS.
-
-## License
-
-GPL-3.0 — see [LICENSE](LICENSE).
-
-This plug-in is built on the **Steinberg VST3 SDK**, which is distributed under
-the GNU GPL v3 or the Steinberg VST 3 License. Unless you agree with the
-Steinberg proprietary terms, you must keep the project under the GPL v3 for
-public distribution.
+Требования: Steinberg VST3 SDK (локальный), CMake, Command Line Tools macOS. Для универсальной сборки и упаковки в DMG используйте `./installer/build-installer.sh`.
