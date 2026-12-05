@@ -2,6 +2,11 @@
 #include "ZeroLatencyLimiterView.h"
 #include "ZeroLatencyLimiterIDs.h"
 #include "base/source/fstreamer.h"
+#include <cstring>
+
+#if defined(_WIN32)
+#include "ZeroLatencyLimiterViewWin.h"
+#endif
 
 namespace Steinberg {
 namespace Vst {
@@ -94,7 +99,12 @@ IPlugView* PLUGIN_API LimiterController::createView(FIDString name)
 {
     if (name && strcmp(name, "editor") == 0)
     {
+#if defined(_WIN32)
+        // Windows: native editor view via HWND.
+        return new LimiterViewWin(this);
+#else
         return new LimiterView(this);
+#endif
     }
     return nullptr;
 }
