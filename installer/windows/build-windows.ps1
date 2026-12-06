@@ -46,7 +46,8 @@ $Vst3Sdk = (Resolve-Path $Vst3Sdk).Path
 
 # --- configure / build ------------------------------------------------------
 Write-Host "==> Configuring ($Configuration, x64)" -ForegroundColor Cyan
-cmake -S $repoRoot -B $buildDir -G "Visual Studio 17 2022" -A x64 `
+# Default generator on Windows is the installed Visual Studio (2022 or newer).
+cmake -S $repoRoot -B $buildDir -A x64 `
       -DVST3SDK_ROOT="$Vst3Sdk" -DCMAKE_BUILD_TYPE=$Configuration
 if ($LASTEXITCODE -ne 0) { Fail "CMake configuration failed." }
 
