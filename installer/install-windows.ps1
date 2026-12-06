@@ -1,23 +1,48 @@
-# ZeroLatencyLimiter — Windows installer (VST3)
-# Copies the built plugin into the Windows VST3 folder.
-# Usage:  powershell -ExecutionPolicy Bypass -File install-windows.ps1 [-Source <path>] [-Destination <path>]
+# ZeroLatencyLimiter — install an already built VST3 (Windows)
+#
+# Usage:
+#   powershell -ExecutionPolicy Bypass -File install-windows.ps1 [-Source <path>] [-AllUsers]
+#
+# Default target (per user, no admin rights):
+#   %LOCALAPPDATA%\Programs\Common\VST3
+# With -AllUsers (administrator shell):
+#   C:\Program Files\Common Files\VST3
 
 param(
-    [string]$Source = "$PSScriptRoot\..\build-win\VST3\ZeroLatencyLimiter.vst3",
-    [string]$Destination = "$env:LOCALAPPDATA\Audio\Plug-Ins\VST3"
+    [string]$Source = "",
+    [switch]$AllUsers
 )
 
 $ErrorActionPreference = "Stop"
 
-if (-not (Test-Path $Source)) {
-    Write-Error "Plugin not found: $Source"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+
+if (-not $Source) {
+    $candidate = Get-ChildItem -Path (Join-Path $repoRoot "build-win") `
+                               -Filter "ZeroLatencyLimiter.vst3" -Recurse -ErrorAction SilentlyContinue |
+                 Where-Object { -not $_.PSIsContainer } |
+                 Select-Object -First 1
+    if ($candidate) { $Source = $candidate.FullName }
+}
+
+if (-not $Source -or -not (Test-Path $Source)) {
+    Write-Error "Plugin not found. Build it first (installer\windows\build-windows.ps1) or pass -Source <path to ZeroLatencyLimiter.vst3>."
     exit 1
 }
 
-if (-not (Test-Path $Destination)) {
-    New-Item -ItemType Directory -Path $Destination -Force | Out-Null
+if ($AllUsers) {
+    if (-not ([Security.Principal.WindowsPrincipal] `
+              [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+              [Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        Write-Error "-AllUsers requires an elevated PowerShell window."
+        exit 1
+    }
+    $Destination = Join-Path $env:CommonProgramFiles "VST3"
+} else {
+    $Destination = Join-Path $env:LOCALAPPDATA "Programs\Common\VST3"
 }
 
+New-Item -ItemType Directory -Path $Destination -Force | Out-Null
 $destFile = Join-Path $Destination "ZeroLatencyLimiter.vst3"
 Copy-Item -Path $Source -Destination $destFile -Force
 

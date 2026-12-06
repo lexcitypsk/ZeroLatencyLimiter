@@ -38,7 +38,12 @@ LRESULT CALLBACK ZlimEditorWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
         case WM_CREATE:
             return self->ZlimOnCreate();
         case WM_COMMAND:
-            return self->ZlimOnCommand((int)(wParam >> 16), (int)(wParam & 0xFFFF));
+            // WM_COMMAND: LOWORD(wParam) = control id, HIWORD(wParam) = notification.
+            return self->ZlimOnCommand((int)(wParam & 0xFFFF), (int)(wParam >> 16));
+        case WM_ERASEBKGND:
+            // The editor paints its own background; avoid flicker on the 30 ms
+            // meter refresh.
+            return 1;
         case WM_TIMER:
             if ((int)wParam == kTimerId)
             {
@@ -65,6 +70,13 @@ bool registerEditorClass()
     static bool sClassRegistered = false;
     if (sClassRegistered)
         return true;
+
+    // Trackbar is a common control: its window class is only registered once
+    // comctl32 has been initialised for this module.
+    INITCOMMONCONTROLSEX icc;
+    icc.dwSize = sizeof(icc);
+    icc.dwICC = ICC_BAR_CLASSES;
+    InitCommonControlsEx(&icc);
 
     WNDCLASS wc;
     ZeroMemory(&wc, sizeof(wc));
