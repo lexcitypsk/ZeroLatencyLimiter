@@ -1,15 +1,17 @@
 # Zero Latency Limiter (VST3 + AU)
 
-Минималистичный лимитер для macOS с **настоящей нулевой задержкой**.
+Минималистичный лимитер для macOS и Windows с **настоящей нулевой задержкой**.
 Подходит для записи, трекинга и живой работы в сессии — там, где лимитер с look-ahead добавляет задержку и мешает играть.
 
-Форматы: **VST3** и **AU** (Audio Unit).  
+Форматы: **VST3** (macOS + Windows) и **AU** (macOS).  
 Разработчик (vendor в DAW): **CDXXXVI**.
 
 ## Скачать / Download
 
-* **macOS:** [`ZeroLatencyLimiter-1.0.0.dmg`](https://github.com/lexcitypsk/ZeroLatencyLimiter/releases) — VST3 + Audio Unit (`ZeroLatencyLimiter-1.0.0.dmg`).
-* **Windows:** [`ZeroLatencyLimiter-1.0.0-windows-x64.zip`](https://github.com/lexcitypsk/ZeroLatencyLimiter/releases) — VST3 x64 (`ZeroLatencyLimiter-1.0.0-windows-x64.zip`).
+* **macOS:** [`ZeroLatencyLimiter-1.0.0.dmg`](https://github.com/lexcitypsk/ZeroLatencyLimiter/releases/download/v1.0.0/ZeroLatencyLimiter-1.0.0.dmg) — VST3 + Audio Unit.
+* **Windows:** [`ZeroLatencyLimiter-1.0.0-windows-x64-setup.exe`](https://github.com/lexcitypsk/ZeroLatencyLimiter/releases/download/v1.0.0/ZeroLatencyLimiter-1.0.0-windows-x64-setup.exe) — VST3 x64, обычный установщик (exe).
+
+> На Windows запускается **.exe**-установщик. Файлы `build-installer.sh`, `Fix Gatekeeper.command` и `.dmg` — это macOS; на Windows они не открываются.
 
 ## Характеристики
 
@@ -21,8 +23,8 @@
 - **Make-Up Gain** — компенсация громкости после лимитирования (0…24 dB).
 - **GR-метр** — отображение текущего gain reduction в реальном времени.
 - **Bypass** — сравнение обработанного и исходного сигнала.
-- **Нативный интерфейс macOS** (`NSView`), без сторонних UI-фреймворков.
-- **Универсальная сборка**: `arm64` (Apple Silicon) + `x86_64` (Intel).
+- **Нативный интерфейс**: `NSView` (Cocoa) на macOS, Win32 (HWND) на Windows — без сторонних UI-фреймворков.
+- **Универсальная сборка macOS**: `arm64` (Apple Silicon) + `x86_64` (Intel); Windows — x64.
 
 ## Когда использовать
 
@@ -52,11 +54,14 @@
 ## Совместимость
 
 - **macOS:** 10.15+ (Intel), 11.0+ (Apple Silicon)
+- **Windows:** 10/11, 64-bit (VST3 x64)
 - **Форматы:** AU (`aufx / zlim / ZLIM`), VST3
-- **Архитектуры:** universal binary (`x86_64` + `arm64`)
+- **Архитектуры:** universal binary macOS (`x86_64` + `arm64`), x64 на Windows
 - **DAW:** Logic Pro, Ableton Live 12 и другие хосты с поддержкой AU/VST3
 
 ## Установка
+
+### macOS
 
 Готовый установщик (DMG) собирается скриптом:
 
@@ -74,6 +79,25 @@ cd ZeroLatencyLimiter
 - `~/Library/Audio/Plug-Ins/Components/ZeroLatencyLimiter.component`
 
 AU-бандл самодостаточен (содержит встроенную копию VST3).
+
+### Windows
+
+1. Скачайте `ZeroLatencyLimiter-1.0.0-windows-x64-setup.exe` и запустите двойным щелчком — это обычный установщик Windows (Next → Next → Install), права администратора нужны для записи в общую папку VST3.
+2. Плагин устанавливается в `C:\Program Files\Common Files\VST3\ZeroLatencyLimiter.vst3` и появляется в «Параметры → Приложения → Установленные приложения».
+3. Удаление — там же, кнопкой «Удалить».
+4. Требуется 64-битная Windows 10/11; 32-битные хосты VST3 x64 не загрузят.
+
+Без прав администратора используйте zip-версию: распакуйте и запустите `portable-install.cmd` — плагин встанет в
+`%LOCALAPPDATA%\Programs\Common\VST3` (пользовательская папка VST3, её сканируют Cubase, Studio One, REAPER, Bitwig, FL Studio, Live 11+ и другие).
+
+Сборка установщика на Windows (нужны CMake 3.25+, Visual Studio 2022 и [NSIS 3](https://nsis.sourceforge.io)):
+
+```powershell
+git clone --recurse-submodules https://github.com/steinbergmedia/vst3sdk.git ..\vst3sdk
+powershell -ExecutionPolicy Bypass -File installer\windows\build-windows.ps1
+```
+
+Результат — `installer\dist\ZeroLatencyLimiter-1.0.0-windows-x64-setup.exe` и zip-версия. Те же артефакты собирает GitHub Actions (`.github/workflows/windows.yml`) при пуше тега `v*`.
 
 ## Подключение в DAW
 

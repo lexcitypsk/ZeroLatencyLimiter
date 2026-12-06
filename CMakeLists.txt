@@ -4,6 +4,14 @@ project(ZeroLatencyLimiter VERSION 1.0.0)
 # Set up C++ standard
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Windows: build one self-contained DLL with the static C runtime, so the
+# plug-in does not require the VC++ redistributable. This has to be set before
+# the VST3 SDK is added, otherwise SDK objects and the plug-in would use two
+# different CRTs (LNK4098 + mismatched heap).
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 set(ZLIM_MIN_MACOS "10.15" CACHE STRING "Minimum supported macOS (10.15 requires the macOS 26.5 SDK)")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "${ZLIM_MIN_MACOS}" CACHE STRING "Minimum macOS version (arm64 is clamped to 11.0 by the toolchain)" FORCE)
 set(ZLIM_ARCHS "x86_64;arm64" CACHE STRING "Architectures to build (universal by default)")
@@ -101,6 +109,8 @@ if(WIN32)
         SUFFIX ".vst3"
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/VST3"
     )
+    # The editor is plain Win32: common controls (trackbar), user32, gdi32.
+    target_link_libraries(ZeroLatencyLimiter PRIVATE user32 gdi32 comctl32)
     if(MINGW)
         set_target_properties(ZeroLatencyLimiter PROPERTIES
             PREFIX ""
@@ -117,7 +127,9 @@ endif()
 if(APPLE)
     install(TARGETS ZeroLatencyLimiter DESTINATION "$ENV{HOME}/Library/Audio/Plug-Ins/VST3")
 elseif(WIN32)
-    install(TARGETS ZeroLatencyLimiter DESTINATION "$ENV{ProgramFiles}/VST3")
+    # Windows VST3 system folder is "<Common Files>\VST3"
+    # (C:\Program Files\Common Files\VST3), NOT "<ProgramFiles>\VST3".
+    install(TARGETS ZeroLatencyLimiter DESTINATION "$ENV{CommonProgramFiles}/VST3")
 endif()
 
 # Standalone DSP regression test (does not need a DAW)
