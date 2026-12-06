@@ -10,6 +10,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # the VST3 SDK is added, otherwise SDK objects and the plug-in would use two
 # different CRTs (LNK4098 + mismatched heap).
 if(MSVC)
+    # One static C runtime in the DLL: no VC++ redistributable required on the
+    # user's machine. The SDK objects have to use the same CRT, otherwise the
+    # linker rejects the mix (LNK2038 RuntimeLibrary mismatch).
+    set(SMTG_USE_STATIC_CRT ON CACHE BOOL "Use the static C runtime" FORCE)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 set(ZLIM_MIN_MACOS "10.15" CACHE STRING "Minimum supported macOS (10.15 requires the macOS 26.5 SDK)")
