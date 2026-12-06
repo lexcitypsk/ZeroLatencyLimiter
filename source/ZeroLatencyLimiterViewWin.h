@@ -1,5 +1,12 @@
 #pragma once
 
+// The editor is deliberately ANSI-only (Win32 A APIs): VST3 hosts build with
+// UNICODE defined, and the SDK headers would otherwise pull in the W variants.
+// NOMINMAX keeps windows.h from defining min/max macros over std::min/std::max.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
 #include <windows.h>
 
 #include "pluginterfaces/gui/iplugview.h"

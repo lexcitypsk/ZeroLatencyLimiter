@@ -30,7 +30,7 @@ using WndProcType = LRESULT (CALLBACK* )(HWND, UINT, WPARAM, LPARAM);
 
 LRESULT CALLBACK ZlimEditorWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
-    LimiterViewWin* self = (LimiterViewWin*)GetWindowLongPtr(hWnd, GWLP_USERDATA);
+    LimiterViewWin* self = (LimiterViewWin*)GetWindowLongPtrA(hWnd, GWLP_USERDATA);
     if (self)
     {
         switch (msg)
@@ -57,12 +57,12 @@ LRESULT CALLBACK ZlimEditorWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
             return self->ZlimOnSize((int)wParam, (int)lParam);
         case WM_DESTROY:
             KillTimer(hWnd, kTimerId);
-            return DefWindowProc(hWnd, msg, wParam, lParam);
+            return DefWindowProcA(hWnd, msg, wParam, lParam);
         default:
             break;
         }
     }
-    return DefWindowProc(hWnd, msg, wParam, lParam);
+    return DefWindowProcA(hWnd, msg, wParam, lParam);
 }
 
 bool registerEditorClass()
@@ -78,13 +78,13 @@ bool registerEditorClass()
     icc.dwICC = ICC_BAR_CLASSES;
     InitCommonControlsEx(&icc);
 
-    WNDCLASS wc;
+    WNDCLASSA wc;
     ZeroMemory(&wc, sizeof(wc));
     wc.lpfnWndProc = ZlimEditorWndProc;
     wc.hInstance = ghInst;
     wc.lpszClassName = kEditorClassName;
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-    if (!RegisterClass(&wc))
+    if (!RegisterClassA(&wc))
         return false;
     sClassRegistered = true;
     return true;
@@ -130,32 +130,32 @@ tresult PLUGIN_API LimiterViewWin::attached(void* parent, FIDString type)
     if (!registerEditorClass())
         return kResultFalse;
 
-    fChild = CreateWindowEx(0, kEditorClassName, "Zero Latency Limiter",
+    fChild = CreateWindowExA(0, kEditorClassName, "Zero Latency Limiter",
                             WS_CHILD | WS_VISIBLE, 0, 0, kViewWidth, kViewHeight,
                             host, (HMENU)(intptr_t)100, ghInst, nullptr);
     if (!fChild)
         return kResultFalse;
 
-    SetWindowLongPtr(fChild, GWLP_USERDATA, (LONG_PTR)this);
+    SetWindowLongPtrA(fChild, GWLP_USERDATA, (LONG_PTR)this);
 
     // Controls (children of the editor window).
-    fBypassBtn = CreateWindowEx(0, "BUTTON", "Bypass",
+    fBypassBtn = CreateWindowExA(0, "BUTTON", "Bypass",
                                 (DWORD)(BS_AUTOCHECKBOX | BS_NOTIFY),
                                 272, 12, 92, 26, fChild,
                                 (HMENU)(intptr_t)kCtrlBypass, ghInst, nullptr);
-    fThreshSlider = CreateWindowEx(0, TRACKBAR_CLASS, nullptr,
+    fThreshSlider = CreateWindowExA(0, "msctls_trackbar32", nullptr,
                                    (DWORD)(WS_CHILD | WS_VISIBLE | WS_TABSTOP),
                                    16, 84, 348, 22, fChild,
                                    (HMENU)(intptr_t)kCtrlThreshSlider, ghInst, nullptr);
-    fThreshEdit = CreateWindowEx(0, "EDIT", "-6.0 dB",
+    fThreshEdit = CreateWindowExA(0, "EDIT", "-6.0 dB",
                                  (DWORD)(WS_CHILD | WS_VISIBLE | ES_RIGHT),
                                  288, 66, 76, 15, fChild,
                                  (HMENU)(intptr_t)kCtrlThreshEdit, ghInst, nullptr);
-    fMakeUpSlider = CreateWindowEx(0, TRACKBAR_CLASS, nullptr,
+    fMakeUpSlider = CreateWindowExA(0, "msctls_trackbar32", nullptr,
                                    (DWORD)(WS_CHILD | WS_VISIBLE | WS_TABSTOP),
                                    16, 138, 348, 22, fChild,
                                    (HMENU)(intptr_t)kCtrlMakeUpSlider, ghInst, nullptr);
-    fMakeUpEdit = CreateWindowEx(0, "EDIT", "0.0 dB",
+    fMakeUpEdit = CreateWindowExA(0, "EDIT", "0.0 dB",
                                  (DWORD)(WS_CHILD | WS_VISIBLE | ES_RIGHT),
                                  288, 120, 76, 15, fChild,
                                  (HMENU)(intptr_t)kCtrlMakeUpEdit, ghInst, nullptr);
@@ -402,13 +402,13 @@ void LimiterViewWin::ZlimSyncFromController()
     {
         char buf[64];
         sprintf(buf, "%.1f dB", (double)threshDb);
-        SendMessage(fThreshEdit, WM_SETTEXT, 0, (LPARAM)buf);
+        SendMessageA(fThreshEdit, WM_SETTEXT, 0, (LPARAM)buf);
     }
     if (GetFocus() != fMakeUpEdit)
     {
         char buf[64];
         sprintf(buf, "%.1f dB", (double)makeUpDb);
-        SendMessage(fMakeUpEdit, WM_SETTEXT, 0, (LPARAM)buf);
+        SendMessageA(fMakeUpEdit, WM_SETTEXT, 0, (LPARAM)buf);
     }
 }
 
