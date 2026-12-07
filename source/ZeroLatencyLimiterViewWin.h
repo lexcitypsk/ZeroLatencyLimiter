@@ -1,16 +1,19 @@
 #pragma once
 
-// The editor is deliberately ANSI-only (Win32 A APIs): VST3 hosts build with
-// UNICODE defined, and the SDK headers would otherwise pull in the W variants.
 // NOMINMAX keeps windows.h from defining min/max macros over std::min/std::max.
+// The editor itself uses the Unicode (W) Win32 APIs explicitly.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 
 #include <windows.h>
 
+#include <string>
+
 #include "pluginterfaces/gui/iplugview.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
+
+namespace Gdiplus { class Graphics; }
 
 namespace Steinberg {
 namespace Vst {
@@ -18,7 +21,9 @@ namespace ZeroLatencyLimiter {
 
 // Native Windows (HWND) implementation of the VST3 IPlugView editor.
 // Mirrors the macOS NSView-based LimiterView: bypass button, threshold /
-// make-up sliders with numeric value fields, GR meter.
+// make-up sliders with numeric value fields, GR meter. The whole editor is
+// drawn in the window itself (no stock Win32 controls) from the shared
+// tokens in ZeroLatencyLimiterTheme.h, so it matches the macOS look.
 class LimiterViewWin : public IPlugView
 {
 public:
@@ -42,39 +47,84 @@ public:
     uint32 PLUGIN_API addRef() override;
     uint32 PLUGIN_API release() override;
 
-    // Internal window-proc handlers.
+    // Window-proc handlers (public because the window procedure lives in an
+    // anonymous namespace in the implementation file).
     LRESULT ZlimOnCreate();
-    LRESULT ZlimOnCommand(int id, int code);
-    LRESULT ZlimOnPaint();
-    LRESULT ZlimOnSize(int cx, int cy);
+    void ZlimOnPaint(HDC dc);
     void ZlimHandleTimer();
+    void ZlimOnLButtonDown(int x, int y);
+    void ZlimOnLButtonUp(int x, int y);
+    void ZlimOnMouseMove(int x, int y);
+    void ZlimOnKeyDown(WPARAM key);
+    void ZlimOnChar(wchar_t ch);
+    void ZlimOnFocusChanged(bool focused);
+
+private:
+    enum class Control
+    {
+        None,
+        ThresholdSlider,
+        MakeUpSlider,
+        Bypass,
+        ThresholdValue,
+        MakeUpValue,
+    };
+
+    // Resources.
+    void ZlimEnsureFonts();
+    void ZlimReleaseFonts();
+    bool ZlimStartGdiplus();
+    void ZlimStopGdiplus();
+
+    // Drawing: GDI+ for the shapes, GDI for the text (crisp ClearType).
+    void ZlimDrawShapes(Gdiplus::Graphics& g, int width, int height);
+    void ZlimDrawTexts(HDC hdc);
+
+    // Value plumbing.
     void ZlimSyncFromController();
     void ZlimPushBypass();
-    void ZlimPushThreshold(float db);
-    void ZlimPushMakeUp(float db);
-    void ZlimCommitThresholdEdit();
-    void ZlimCommitMakeUpEdit();
+    void ZlimPushThreshold(double db);
+    void ZlimPushMakeUp(double db);
 
-    // Window / control handles.
+    // Editing of the numeric fields.
+    void ZlimStartEditing(Control field);
+    void ZlimCommitEditing();
+    void ZlimCancelEditing();
+    void ZlimInsertChar(wchar_t ch);
+
+    // Interaction helpers.
+    void ZlimSetSliderFromX(Control slider, int x);
+    void ZlimNudgeSlider(Control slider, double delta);
+    void ZlimRedraw();
+
+    // Window / state.
     HWND fChild;
-    HWND fBypassBtn;
-    HWND fThreshSlider;
-    HWND fThreshEdit;
-    HWND fMakeUpSlider;
-    HWND fMakeUpEdit;
-
-    // Parameter controller.
     EditController* fController;
-
-    // Refcount state.
+    IPlugFrame* fFrame;
     float fRefCount;
 
-    // Last values applied to / read from the sliders (UI <-> controller sync).
-    double lastThreshSliderDb;
-    double lastMakeUpSliderDb;
+    double fThreshDb;
+    double fMakeUpDb;
+    bool fBypassOn;
 
-    // Frame handle (unused for HWND, kept for interface completeness).
-    IPlugFrame* fFrame;
+    Control fActiveControl;   // dragged slider or pressed button
+    Control fFocusControl;    // last clicked control (keyboard target)
+
+    bool fEditing;
+    Control fEditingControl;  // ThresholdValue / MakeUpValue
+    std::wstring fEditBuffer;
+    size_t fEditCaret;
+    bool fEditSelectAll;
+
+    HFONT fFontTitle;
+    HFONT fFontCredit;
+    HFONT fFontSubtitle;
+    HFONT fFontLabel;
+    HFONT fFontValue;
+    HFONT fFontButton;
+
+    ULONG_PTR fGdiplusToken;
+    bool fGdiplusReady;
 };
 
 } // namespace ZeroLatencyLimiter

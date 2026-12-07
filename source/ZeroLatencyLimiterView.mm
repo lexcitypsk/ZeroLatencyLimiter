@@ -1,10 +1,17 @@
 #import <Cocoa/Cocoa.h>
 #include "ZeroLatencyLimiterView.h"
 #include "ZeroLatencyLimiterIDs.h"
+#include "ZeroLatencyLimiterTheme.h"
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using namespace Steinberg::Vst::ZeroLatencyLimiter;
+
+// Shared design tokens -> AppKit colour.
+static NSColor* ZLIColor(Theme::Color c)
+{
+    return [NSColor colorWithSRGBRed:c.r green:c.g blue:c.b alpha:c.a];
+}
 
 //------------------------------------------------------------------------
 // GR meter view
@@ -26,15 +33,15 @@ using namespace Steinberg::Vst::ZeroLatencyLimiter;
 - (void)drawRect:(NSRect)dirtyRect
 {
     const NSRect bounds = self.bounds;
-    const CGFloat radius = 4.0;
+    const CGFloat radius = Theme::MeterRadius;
 
     // Background
     NSBezierPath* background = [NSBezierPath bezierPathWithRoundedRect:bounds xRadius:radius yRadius:radius];
-    [[NSColor colorWithSRGBRed:0.05 green:0.05 blue:0.06 alpha:1.0] setFill];
+    [ZLIColor(Theme::MeterBackground) setFill];
     [background fill];
 
     // Bar
-    const CGFloat scaleDb = 24.0;
+    const CGFloat scaleDb = Theme::MeterScaleDb;
     CGFloat amount = -_grDb / scaleDb;
     amount = MAX(0.0, MIN(1.0, amount));
 
@@ -47,23 +54,23 @@ using namespace Steinberg::Vst::ZeroLatencyLimiter;
         [clip addClip];
 
         NSGradient* gradient = [[NSGradient alloc] initWithColors:@[
-            [NSColor colorWithSRGBRed:0.24 green:0.82 blue:0.48 alpha:1.0],
-            [NSColor colorWithSRGBRed:0.96 green:0.78 blue:0.25 alpha:1.0],
-            [NSColor colorWithSRGBRed:0.94 green:0.33 blue:0.30 alpha:1.0]
+            ZLIColor(Theme::MeterGreen),
+            ZLIColor(Theme::MeterAmber),
+            ZLIColor(Theme::MeterRed)
         ]];
         [gradient drawInRect:bar angle:0.0];
     }
 
     // Scale ticks (6 / 12 / 18 dB)
-    [[NSColor colorWithSRGBRed:1.0 green:1.0 blue:1.0 alpha:0.18] setFill];
-    for (int db = 6; db < 24; db += 6)
+    [ZLIColor(Theme::MeterTick) setFill];
+    for (int db = 6; db < (int)Theme::MeterScaleDb; db += 6)
     {
         CGFloat x = bounds.size.width * ((CGFloat)db / scaleDb);
         NSRectFill(NSMakeRect(x, 3.0, 1.0, bounds.size.height - 6.0));
     }
 
     // Border
-    [[NSColor colorWithSRGBRed:1.0 green:1.0 blue:1.0 alpha:0.12] setStroke];
+    [ZLIColor(Theme::MeterBorder) setStroke];
     [background setLineWidth:1.0];
     [background stroke];
 }
@@ -86,7 +93,7 @@ using namespace Steinberg::Vst::ZeroLatencyLimiter;
     [self setEditable:YES];
     [self setSelectable:YES];
     [self setDrawsBackground:YES];
-    [self setBackgroundColor:[NSColor colorWithSRGBRed:0.17 green:0.17 blue:0.19 alpha:1.0]];
+    [self setBackgroundColor:ZLIColor(Theme::FieldEditFill)];
     [self setFocusRingType:NSFocusRingTypeNone];
 
     if ([[self window] makeFirstResponder:self])
@@ -175,56 +182,56 @@ using namespace Steinberg::Vst::ZeroLatencyLimiter;
     {
         controller = c;
         [self setWantsLayer:YES];
-        self.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.11 green:0.11 blue:0.12 alpha:1.0] CGColor];
+        self.layer.backgroundColor = [ZLIColor(Theme::Background) CGColor];
 
         // Title
-        NSTextField* title = [self labelWithFrame:NSMakeRect(16, 12, 240, 18)
+        NSTextField* title = [self labelWithFrame:NSMakeRect(Theme::TitleX, Theme::TitleY, 240, Theme::TitleHeight)
                                             text:@"ZERO LATENCY LIMITER"
-                                            size:13.0
+                                            size:Theme::TitleSize
                                            weight:NSFontWeightSemibold
-                                            color:[NSColor whiteColor]];
+                                            color:ZLIColor(Theme::TextPrimary)];
         [self addSubview:title];
 
         // Author credit, on the title line right after the name.
         const CGFloat titleWidth = [title.stringValue sizeWithAttributes:@{NSFontAttributeName: [title font]}].width;
-        NSTextField* credit = [self labelWithFrame:NSMakeRect(16.0 + titleWidth + 7.0, 12, 88, 18)
+        NSTextField* credit = [self labelWithFrame:NSMakeRect(Theme::TitleX + titleWidth + Theme::CreditGap, Theme::TitleY, 88, Theme::CreditHeight)
                                             text:@"by CDXXXVI"
-                                            size:10.0
+                                            size:Theme::CreditSize
                                            weight:NSFontWeightMedium
-                                            color:[NSColor colorWithSRGBRed:0.62 green:0.62 blue:0.68 alpha:1.0]];
+                                            color:ZLIColor(Theme::TextMuted)];
         [self addSubview:credit];
 
-        NSTextField* subtitle = [self labelWithFrame:NSMakeRect(16, 32, 260, 14)
+        NSTextField* subtitle = [self labelWithFrame:NSMakeRect(Theme::SubtitleX, Theme::SubtitleY, Theme::SubtitleWidth, Theme::SubtitleHeight)
                                                text:@"NO LOOK-AHEAD · 0 SAMPLES LATENCY"
-                                               size:9.5
+                                               size:Theme::SubtitleSize
                                               weight:NSFontWeightRegular
-                                               color:[NSColor colorWithSRGBRed:0.6 green:0.6 blue:0.64 alpha:1.0]];
+                                               color:ZLIColor(Theme::TextSubtle)];
         [self addSubview:subtitle];
 
         // Bypass
-        bypassButton = [[NSButton alloc] initWithFrame:NSMakeRect(272, 12, 92, 26)];
+        bypassButton = [[NSButton alloc] initWithFrame:NSMakeRect(Theme::BypassX, Theme::BypassY, Theme::BypassWidth, Theme::BypassHeight)];
         [bypassButton setTitle:@"Bypass"];
         [bypassButton setButtonType:NSButtonTypePushOnPushOff];
         [bypassButton setBezelStyle:NSBezelStyleRounded];
-        [bypassButton setFont:[NSFont systemFontOfSize:11 weight:NSFontWeightMedium]];
+        [bypassButton setFont:[NSFont systemFontOfSize:Theme::ButtonSize weight:NSFontWeightMedium]];
         [bypassButton setTarget:self];
         [bypassButton setAction:@selector(onBypass:)];
         [bypassButton setAccessibilityLabel:@"Bypass"];
         [self addSubview:bypassButton];
 
         // ---- Threshold --------------------------------------------------
-        [self addSubview:[self labelWithFrame:NSMakeRect(16, 66, 160, 15)
+        [self addSubview:[self labelWithFrame:NSMakeRect(Theme::LabelX, Theme::ThresholdLabelY, Theme::LabelWidth, Theme::LabelHeight)
                                         text:@"THRESHOLD"
-                                        size:10.0
+                                        size:Theme::LabelSize
                                        weight:NSFontWeightSemibold
-                                        color:[NSColor colorWithSRGBRed:0.62 green:0.62 blue:0.68 alpha:1.0]]];
+                                        color:ZLIColor(Theme::TextMuted)]];
 
-        threshValue = [self valueFieldWithFrame:NSMakeRect(288, 66, 76, 15)
+        threshValue = [self valueFieldWithFrame:NSMakeRect(Theme::ValueX, Theme::ThresholdLabelY, Theme::ValueWidth, Theme::ValueHeight)
                                            text:@"-6.0 dB"];
         [threshValue setAccessibilityLabel:@"Threshold value, click to type"];
         [self addSubview:threshValue];
 
-        threshSlider = [[ZLIArrowSlider alloc] initWithFrame:NSMakeRect(16, 84, 348, 22)];
+        threshSlider = [[ZLIArrowSlider alloc] initWithFrame:NSMakeRect(Theme::SliderX, Theme::ThresholdSliderY, Theme::SliderWidth, Theme::SliderHeight)];
         [threshSlider setMinValue:kThreshMinDb];
         [threshSlider setMaxValue:kThreshMaxDb];
         [threshSlider setDoubleValue:kThreshDefaultDb];
@@ -235,18 +242,18 @@ using namespace Steinberg::Vst::ZeroLatencyLimiter;
         [self addSubview:threshSlider];
 
         // ---- Make-up ----------------------------------------------------
-        [self addSubview:[self labelWithFrame:NSMakeRect(16, 120, 160, 15)
+        [self addSubview:[self labelWithFrame:NSMakeRect(Theme::LabelX, Theme::MakeUpLabelY, Theme::LabelWidth, Theme::LabelHeight)
                                         text:@"MAKE-UP GAIN"
-                                        size:10.0
+                                        size:Theme::LabelSize
                                        weight:NSFontWeightSemibold
-                                        color:[NSColor colorWithSRGBRed:0.62 green:0.62 blue:0.68 alpha:1.0]]];
+                                        color:ZLIColor(Theme::TextMuted)]];
 
-        makeUpValue = [self valueFieldWithFrame:NSMakeRect(288, 120, 76, 15)
+        makeUpValue = [self valueFieldWithFrame:NSMakeRect(Theme::ValueX, Theme::MakeUpLabelY, Theme::ValueWidth, Theme::ValueHeight)
                                            text:@"0.0 dB"];
         [makeUpValue setAccessibilityLabel:@"Make-up gain value, click to type"];
         [self addSubview:makeUpValue];
 
-        makeUpSlider = [[ZLIArrowSlider alloc] initWithFrame:NSMakeRect(16, 138, 348, 22)];
+        makeUpSlider = [[ZLIArrowSlider alloc] initWithFrame:NSMakeRect(Theme::SliderX, Theme::MakeUpSliderY, Theme::SliderWidth, Theme::SliderHeight)];
         [makeUpSlider setMinValue:0.0];
         [makeUpSlider setMaxValue:kMakeUpMaxDb];
         [makeUpSlider setDoubleValue:0.0];
@@ -257,21 +264,21 @@ using namespace Steinberg::Vst::ZeroLatencyLimiter;
         [self addSubview:makeUpSlider];
 
         // ---- GR meter ---------------------------------------------------
-        [self addSubview:[self labelWithFrame:NSMakeRect(16, 176, 200, 15)
+        [self addSubview:[self labelWithFrame:NSMakeRect(Theme::LabelX, Theme::GainLabelY, Theme::LabelWidth + 40, Theme::LabelHeight)
                                         text:@"GAIN REDUCTION"
-                                        size:10.0
+                                        size:Theme::LabelSize
                                        weight:NSFontWeightSemibold
-                                        color:[NSColor colorWithSRGBRed:0.62 green:0.62 blue:0.68 alpha:1.0]]];
+                                        color:ZLIColor(Theme::TextMuted)]];
 
-        grValue = [self labelWithFrame:NSMakeRect(268, 176, 96, 15)
+        grValue = [self labelWithFrame:NSMakeRect(Theme::GainValueX, Theme::GainLabelY, Theme::GainValueWidth, Theme::ValueHeight)
                                  text:@"0.0 dB"
-                                 size:10.0
+                                 size:Theme::ValueSize
                                 weight:NSFontWeightMedium
-                                 color:[NSColor whiteColor]];
+                                 color:ZLIColor(Theme::TextPrimary)];
         [grValue setAlignment:NSTextAlignmentRight];
         [self addSubview:grValue];
 
-        grMeter = [[ZLIGRMeterView alloc] initWithFrame:NSMakeRect(16, 196, 348, 26)];
+        grMeter = [[ZLIGRMeterView alloc] initWithFrame:NSMakeRect(Theme::MeterX, Theme::MeterY, Theme::MeterWidth, Theme::MeterHeight)];
         [grMeter setAccessibilityLabel:@"Gain reduction meter"];
         [self addSubview:grMeter];
 
@@ -307,8 +314,8 @@ using namespace Steinberg::Vst::ZeroLatencyLimiter;
     [field setEditable:NO];
     [field setSelectable:NO];
     [field setFocusRingType:NSFocusRingTypeNone];
-    [field setFont:[NSFont systemFontOfSize:10.0 weight:NSFontWeightMedium]];
-    [field setTextColor:[NSColor whiteColor]];
+    [field setFont:[NSFont systemFontOfSize:Theme::ValueSize weight:NSFontWeightMedium]];
+    [field setTextColor:ZLIColor(Theme::TextPrimary)];
     [field setAlignment:NSTextAlignmentRight];
     [field setDelegate:self];
     return field;
@@ -555,7 +562,7 @@ tresult PLUGIN_API LimiterView::attached(void* parent, FIDString type)
     NSView* parentView = (__bridge NSView*)parent;
     NSRect frame = [parentView bounds];
     if (frame.size.width < 1.0 || frame.size.height < 1.0)
-        frame = NSMakeRect(0, 0, 380, 240);
+        frame = NSMakeRect(0, 0, Theme::EditorWidth, Theme::EditorHeight);
 
     ZLIMainView* view = [[ZLIMainView alloc] initWithFrame:frame controller:fController];
     [view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
@@ -583,8 +590,8 @@ tresult PLUGIN_API LimiterView::getSize(ViewRect* size)
         return kResultFalse;
     size->left = 0;
     size->top = 0;
-    size->right = 380;
-    size->bottom = 240;
+    size->right = Theme::EditorWidth;
+    size->bottom = Theme::EditorHeight;
     return kResultTrue;
 }
 

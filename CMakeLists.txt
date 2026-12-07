@@ -48,13 +48,15 @@ set(SMTG_ENABLE_VSTGUI_SUPPORT OFF)
 # Include VST3 SDK as subdirectory to create base/pluginterfaces/sdk targets
 add_subdirectory(${VST3SDK_ROOT} ${CMAKE_BINARY_DIR}/vst3sdk-build EXCLUDE_FROM_ALL)
 
-# Plugin source (native editor view is macOS-only: NSView via Objective-C++)
+# Plugin sources (the editor itself is per-platform: NSView on macOS,
+# owner-drawn HWND on Windows)
 set(PLUGIN_SOURCES
     source/ZeroLatencyLimiterProcessor.cpp
     source/ZeroLatencyLimiterProcessor.h
     source/ZeroLatencyLimiterController.cpp
     source/ZeroLatencyLimiterController.h
     source/ZeroLatencyLimiterView.h
+    source/ZeroLatencyLimiterTheme.h
     source/ZeroLatencyLimiterIDs.h
     source/PluginFactory.cpp
 )
@@ -109,12 +111,13 @@ endif()
 
 # Windows settings: VST3 package on Windows is a plain DLL named "<Plugin>.vst3".
 if(WIN32)
+    # GDI+ draws the editor's antialiased shapes (tracks, knobs, meter);
+    # user32/gdi32 provide the window and text APIs.
+    target_link_libraries(ZeroLatencyLimiter PRIVATE gdiplus user32 gdi32)
     set_target_properties(ZeroLatencyLimiter PROPERTIES
         SUFFIX ".vst3"
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/VST3"
     )
-    # The editor is plain Win32: common controls (trackbar), user32, gdi32.
-    target_link_libraries(ZeroLatencyLimiter PRIVATE user32 gdi32 comctl32)
     if(MINGW)
         set_target_properties(ZeroLatencyLimiter PROPERTIES
             PREFIX ""
