@@ -38,6 +38,21 @@ constexpr int kLabelFontPx    = 12;
 constexpr int kValueFontPx    = 12;
 constexpr int kButtonFontPx   = 14;
 
+// Smallest sizes the header pair may shrink to when it has to fit next to
+// the Bypass button.
+constexpr int kTitleMinPx     = 13;
+constexpr int kCreditMinPx    = 9;
+
+// Title row: the name and the credit are laid out on one line that ends
+// before the Bypass button (Segoe UI is wider than SF, so the nominal sizes
+// are only a starting point).
+constexpr wchar_t kTitleText[]  = L"ZERO LATENCY LIMITER";
+constexpr wchar_t kCreditText[] = L"by CDXXXVI";
+constexpr int kHeaderRightGap = 10; // clearance between credit and the button
+
+constexpr int kHeaderRight = Theme::BypassX - kHeaderRightGap;
+constexpr int kHeaderWidth = kHeaderRight - Theme::TitleX;
+
 struct RectI
 {
     int x, y, w, h;
@@ -179,6 +194,20 @@ HFONT createFont(int pixelHeight, int weight)
     return CreateFontW(-pixelHeight, 0, 0, 0, weight, FALSE, FALSE, FALSE,
                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
                        CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+}
+
+// Width of a string in a given font, measured on a device context the caller
+// owns (used at font-creation time to fit the header row).
+int textWidth(HDC hdc, HFONT font, const wchar_t* text)
+{
+    if (!hdc || !font || !text)
+        return 0;
+
+    HGDIOBJ oldFont = SelectObject(hdc, font);
+    SIZE size{};
+    GetTextExtentPoint32W(hdc, text, (int)std::wcslen(text), &size);
+    SelectObject(hdc, oldFont);
+    return size.cx;
 }
 
 std::wstring formatDb(double value)
@@ -525,8 +554,43 @@ void LimiterViewWin::ZlimEnsureFonts()
     if (fFontTitle)
         return;
 
-    fFontTitle = createFont(kTitleFontPx, FW_SEMIBOLD);
-    fFontCredit = createFont(kCreditFontPx, FW_MEDIUM);
+    // The title and the author credit share the header row that ends just
+    // before the Bypass button. Segoe UI is wider than SF, so at the nominal
+    // size the credit used to slide underneath the button; shrink the pair
+    // (credit first, then the title) until the row fits.
+    int titlePx = kTitleFontPx;
+    int creditPx = kCreditFontPx;
+    HFONT titleFont = createFont(titlePx, FW_SEMIBOLD);
+    HFONT creditFont = createFont(creditPx, FW_MEDIUM);
+
+    HDC dc = GetDC(nullptr);
+    if (dc)
+    {
+        while (titleFont && creditFont &&
+               textWidth(dc, titleFont, kTitleText) + Theme::CreditGap +
+                       textWidth(dc, creditFont, kCreditText) >
+                   kHeaderWidth)
+        {
+            if (creditPx > kCreditMinPx)
+            {
+                DeleteObject(creditFont);
+                creditFont = createFont(--creditPx, FW_MEDIUM);
+            }
+            else if (titlePx > kTitleMinPx)
+            {
+                DeleteObject(titleFont);
+                titleFont = createFont(--titlePx, FW_SEMIBOLD);
+            }
+            else
+            {
+                break;
+            }
+        }
+        ReleaseDC(nullptr, dc);
+    }
+
+    fFontTitle = titleFont;
+    fFontCredit = creditFont;
     fFontSubtitle = createFont(kSubtitleFontPx, FW_NORMAL);
     fFontLabel = createFont(kLabelFontPx, FW_SEMIBOLD);
     fFontValue = createFont(kValueFontPx, FW_MEDIUM);
@@ -713,15 +777,18 @@ void LimiterViewWin::ZlimDrawShapes(Gdiplus::Graphics& g, int width, int height)
 
 void LimiterViewWin::ZlimDrawTexts(HDC hdc)
 {
-    // Title, then the credit right after the measured title width.
+    // Title, then the credit right after the measured title width. The credit
+    // is clipped to the space left of the Bypass button, so even a host that
+    // substitutes a much wider font can never draw it over the button.
     SIZE titleSize{};
-    measureText(hdc, fFontTitle, L"ZERO LATENCY LIMITER", &titleSize);
-    drawText(hdc, fFontTitle, Theme::TextPrimary, L"ZERO LATENCY LIMITER",
-             kTitleRect, DT_LEFT);
+    measureText(hdc, fFontTitle, kTitleText, &titleSize);
+    drawText(hdc, fFontTitle, Theme::TextPrimary, kTitleText, kTitleRect, DT_LEFT);
 
-    const RectI creditRect{kTitleRect.x + titleSize.cx + Theme::CreditGap,
-                           Theme::TitleY, 170, Theme::CreditHeight};
-    drawText(hdc, fFontCredit, Theme::TextMuted, L"by CDXXXVI", creditRect, DT_LEFT);
+    const int creditX = kTitleRect.x + titleSize.cx + Theme::CreditGap;
+    const RectI creditRect{creditX, Theme::TitleY,
+                           std::max(0, kHeaderRight - creditX), Theme::CreditHeight};
+    drawText(hdc, fFontCredit, Theme::TextMuted, kCreditText, creditRect,
+             DT_LEFT | DT_END_ELLIPSIS);
 
     drawText(hdc, fFontSubtitle, Theme::TextSubtle,
              L"NO LOOK-AHEAD \u00B7 0 SAMPLES LATENCY", kSubtitleRect, DT_LEFT);
